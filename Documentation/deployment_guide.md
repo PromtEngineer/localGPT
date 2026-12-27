@@ -239,9 +239,8 @@ npm run build && npm run start     # or: npm run dev
 # Access at http://localhost:3000
 ```
 
-> Relative paths (`backend/chat_data.db`, `lancedb/`, `index_store/`,
-> `shared_uploads/`) resolve against the working directory. Always start from the
-> repository root.
+> Relative paths (`backend/chat_data.db`, `lancedb/`, `index_store/`) resolve
+> against the working directory. Always start from the repository root.
 
 ### 3.4 Direct Deployment Management
 
@@ -613,8 +612,10 @@ queued behind an indexing run.
 
 ### 8.1 Security
 
-LocalGPT ships with **no authentication** and permissive CORS
-(`Access-Control-Allow-Origin: *`) on both HTTP services. Before exposing it:
+LocalGPT ships with **no authentication**, so by default only the machine it runs on
+can connect, and browsers can call the two HTTP services only from the UI at port 3000.
+"Use LocalGPT from another machine" in the [README](../README.md) lists the settings
+that open it to a network. Before you do:
 
 - Put a reverse proxy (nginx, Caddy, Traefik) in front and terminate TLS there
 - Add authentication at the proxy

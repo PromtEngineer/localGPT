@@ -48,7 +48,7 @@ python backend/server.py
 ```
 
 The server listens on `http://localhost:8000`. Run it from the repository root so the
-relative paths it uses (`shared_uploads/`, `index_store/`, `lancedb/`, `backend/chat_data.db`)
+relative paths it uses (`index_store/`, `lancedb/`, `backend/chat_data.db`)
 resolve the same way they do in the Docker image.
 
 Usually you do not start it by hand — `python run_system.py` launches Ollama, the RAG API,
@@ -62,6 +62,9 @@ All environment variables are optional; the value shown is the code default.
 | --- | --- | --- |
 | `OLLAMA_HOST` | `http://localhost:11434` | Direct Ollama calls (`backend/ollama_client.py`). |
 | `RAG_API_URL` | `http://localhost:8001` | Base URL for the RAG API; `/chat` and `/index` are built from it. |
+| `LOCALGPT_BACKEND_HOST` | `127.0.0.1` | Address the server listens on. `0.0.0.0` opens it to your network; there is no login. |
+| `LOCALGPT_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Addresses the UI is opened at. Requests from any other page get 403. |
+| `LOCALGPT_UPLOAD_DIR` | `shared_uploads` in the repository | Where uploads are stored, and the only folder the RAG API indexes from. |
 | `RAG_API_TIMEOUT` | `600` | Seconds to wait for a RAG chat response before returning 504. |
 | `RAG_API_INDEX_TIMEOUT` | `3600` | Seconds to wait for a RAG indexing run before returning 504. |
 | `GENERATION_MODEL` | `qwen3.5:9b` | Default answer model. Resolved as env var → `rag_system.main.OLLAMA_CONFIG` → literal default. |
@@ -149,6 +152,7 @@ turn here via `POST /sessions/<id>/messages/save`.
 | `/indexes/<index_id>` | `{message, index_id}`, or 404 — also drops the index's LanceDB table |
 
 `OPTIONS` on any path returns the CORS preflight headers (`GET, POST, DELETE, OPTIONS`).
+Any request whose `Origin` is not in `LOCALGPT_ALLOWED_ORIGINS` gets 403.
 
 ## Testing
 
@@ -160,8 +164,15 @@ curl -X POST http://localhost:8000/chat \
   -d '{"message": "Hello!"}'
 ```
 
+Two automated tests run without models and need only `requests` and `python-dotenv`:
+
+```bash
+python backend/test_gateway_routing.py   # which questions go to the RAG API
+python backend/test_access_control.py    # who can call the servers, what /index may read
+```
+
 For an end-to-end check of the whole stack use `python run_system.py --health` or
-`python system_health_check.py`. There is no automated test suite in this directory.
+`python system_health_check.py`.
 
 ## Frontend integration
 

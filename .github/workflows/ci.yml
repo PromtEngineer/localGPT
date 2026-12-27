@@ -23,3 +23,7 @@ jobs:
       # dependencies above are needed.
       - name: Run gateway routing test
         run: python backend/test_gateway_routing.py
+
+      # Uses the same two dependencies: the model-backed pipeline is replaced.
+      - name: Run access control test
+        run: python backend/test_access_control.py

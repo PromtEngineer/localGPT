@@ -179,6 +179,9 @@ docker compose --env-file docker.env up --build -d
 
 Variables already exported in your shell take precedence over `--env-file`.
 
+Ports are published on `127.0.0.1`, so only this machine can connect. To change that, see
+"Use LocalGPT from another machine" in the [README](README.md).
+
 `NEXT_PUBLIC_*` are **build-time** for Next.js. `docker-compose.yml` forwards them
 to `Dockerfile.frontend` as build args; changing them at runtime does nothing to an
 already-built image, so rebuild:

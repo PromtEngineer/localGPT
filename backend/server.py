@@ -1,5 +1,4 @@
 import json
-import http.server
 import socketserver
 import email
 import os
@@ -23,6 +22,7 @@ except ImportError as e:
     RAG_SYSTEM_AVAILABLE = False
     print(f"⚠️ RAG system modules not available: {e}")
 
+from access_control import GuardedRequestHandler, listen_host, upload_dir
 from ollama_client import OllamaClient
 from database import db, generate_session_title
 from typing import List, Dict, Any, Optional, Tuple
@@ -252,7 +252,7 @@ class ReusableTCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
-class ChatHandler(http.server.BaseHTTPRequestHandler):
+class ChatHandler(GuardedRequestHandler):
     def __init__(self, *args, **kwargs):
         self.ollama_client = OllamaClient()
         super().__init__(*args, **kwargs)
@@ -260,7 +260,7 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         """Handle CORS preflight requests"""
         self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_cors_origin()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
@@ -457,7 +457,7 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
             self.send_header('Content-Type', 'text/event-stream')
             self.send_header('Cache-Control', 'no-cache')
             self.send_header('Connection', 'close')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_cors_origin()
             self.send_header('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
             self.send_header('Access-Control-Allow-Headers', 'Content-Type')
             self.end_headers()
@@ -831,13 +831,13 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
         if incoming is None:
             return  # 413 already sent
         if incoming:
-            upload_dir = "shared_uploads"
-            os.makedirs(upload_dir, exist_ok=True)
+            upload_folder = upload_dir()
+            os.makedirs(upload_folder, exist_ok=True)
 
             for filename, content in incoming:
                 # Create a unique filename to avoid overwrites
                 unique_filename = f"{uuid.uuid4()}_{filename}"
-                file_path = os.path.join(upload_dir, unique_filename)
+                file_path = os.path.join(upload_folder, unique_filename)
 
                 with open(file_path, 'wb') as f:
                     f.write(content)
@@ -1036,11 +1036,11 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
         if incoming is None:
             return  # 413 already sent
         if incoming:
-            upload_dir='shared_uploads'
-            os.makedirs(upload_dir, exist_ok=True)
+            upload_folder = upload_dir()
+            os.makedirs(upload_folder, exist_ok=True)
             for filename, content in incoming:
                 unique=f"{uuid.uuid4()}_{filename}"
-                path=os.path.join(upload_dir, unique)
+                path=os.path.join(upload_folder, unique)
                 with open(path,'wb') as out: out.write(content)
                 db.add_document_to_index(index_id, filename, os.path.abspath(path))
                 uploaded_files.append({'filename':filename,'stored_path':os.path.abspath(path)})
@@ -1228,11 +1228,10 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
         try:
             self.send_response(status_code)
             self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_cors_origin()
             self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
             self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
-            # No Access-Control-Allow-Credentials: the spec forbids combining
-            # credentialed requests with a '*' origin, and nothing here needs it.
+            # No Access-Control-Allow-Credentials: nothing here needs it.
             self.end_headers()
         
             response_bytes = json.dumps(data, indent=2).encode('utf-8')
@@ -1262,8 +1261,9 @@ def main():
             print("✨ No empty sessions to clean up")
 
         # Start the server
-        with ReusableTCPServer(("", PORT), ChatHandler) as httpd:
-            print(f"🚀 Starting localGPT backend server on port {PORT}")
+        host = listen_host("LOCALGPT_BACKEND_HOST")
+        with ReusableTCPServer((host, PORT), ChatHandler) as httpd:
+            print(f"🚀 Starting localGPT backend server on {host}:{PORT}")
             print(f"📍 Chat endpoint: http://localhost:{PORT}/chat")
             print(f"🔍 Health check: http://localhost:{PORT}/health")
             print(f"🧠 RAG API: {RAG_API_URL}")

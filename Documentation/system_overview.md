@@ -449,7 +449,8 @@ python run_system.py --logs-only     # tails logs/*.log without starting anythin
 
 * **Local by default** — generation, embedding, reranking and pruning all run locally (Ollama + HuggingFace models). Nothing leaves the machine unless you set `LLM_BACKEND=watsonx`, which sends prompts to IBM Cloud.
 * **Model downloads** — HuggingFace models are fetched on first use and cached; that is the only outbound traffic in the default setup.
-* **No authentication** — neither server implements auth, and both send `Access-Control-Allow-Origin: *`. Ports 8000 and 8001 must not be exposed to an untrusted network.
+* **No authentication** — neither server implements auth, so both listen on `127.0.0.1` (`LOCALGPT_BACKEND_HOST`, `LOCALGPT_RAG_HOST`) and refuse browser requests from any page but the UI (`LOCALGPT_ALLOWED_ORIGINS`). Ports 8000 and 8001 must not be exposed to an untrusted network.
+* **File access** — `POST /index` only reads files in the upload folder, `shared_uploads/`. The command-line tools index any path you give them.
 * **Session isolation** — retrieval is scoped to the tables of the indexes linked to a session, and the semantic cache is session-scoped by default. Setting `cache_scope: "global"` allows one session's document-derived answer to be returned in another.
 * **Deletion** — deleting an index removes its rows and drops its LanceDB table. Uploaded files in `shared_uploads/` are not deleted.
 
@@ -480,6 +481,7 @@ There is no automated test suite in this repository. What exists:
 * `python system_health_check.py` — imports, configuration dump, LanceDB connectivity, agent construction, embedding dimension, and a sample query against the first available table.
 * `python run_system.py --health` — HTTP health probes of all four services.
 * `./test_docker_build.sh` — builds the images and probes the container health endpoints.
+* `python backend/test_access_control.py` — which files `/index` may read, who can connect, and which web pages may call. Needs no models.
 
 Building the automated tests is tracked in [`improvement_plan.md`](improvement_plan.md) §8.
 

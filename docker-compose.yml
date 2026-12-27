@@ -1,10 +1,12 @@
+# Ports are published on this machine only. To open one to your network, set the
+# matching LOCALGPT_*_HOST variable to 0.0.0.0 (see docker.env). There is no login.
 services:
   # Ollama service for LLM inference (optional - can use host Ollama instead)
   ollama:
     image: ollama/ollama:latest
     container_name: rag-ollama
     ports:
-      - "11434:11434"
+      - "${LOCALGPT_OLLAMA_HOST:-127.0.0.1}:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
     environment:
@@ -27,8 +29,12 @@ services:
       dockerfile: Dockerfile.rag-api
     container_name: rag-api
     ports:
-      - "8001:8001"
+      - "${LOCALGPT_RAG_HOST:-127.0.0.1}:8001:8001"
     environment:
+      # Inside the container the server must accept connections from the other
+      # containers; `ports` above decides who can connect from outside.
+      - LOCALGPT_RAG_HOST=0.0.0.0
+      - LOCALGPT_ALLOWED_ORIGINS=${LOCALGPT_ALLOWED_ORIGINS:-}
       # Use host Ollama by default, or containerized Ollama if enabled
       - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
       - NODE_ENV=production
@@ -62,8 +68,11 @@ services:
       dockerfile: Dockerfile.backend
     container_name: rag-backend
     ports:
-      - "8000:8000"
+      - "${LOCALGPT_BACKEND_HOST:-127.0.0.1}:8000:8000"
     environment:
+      # See the note on rag-api
+      - LOCALGPT_BACKEND_HOST=0.0.0.0
+      - LOCALGPT_ALLOWED_ORIGINS=${LOCALGPT_ALLOWED_ORIGINS:-}
       - NODE_ENV=production
       - RAG_API_URL=${RAG_API_URL:-http://rag-api:8001}
       - OLLAMA_HOST=${OLLAMA_HOST:-http://host.docker.internal:11434}
@@ -101,7 +110,7 @@ services:
         NEXT_PUBLIC_RAG_API_URL: ${NEXT_PUBLIC_RAG_API_URL:-http://localhost:8001}
     container_name: rag-frontend
     ports:
-      - "3000:3000"
+      - "${LOCALGPT_FRONTEND_HOST:-127.0.0.1}:3000:3000"
     environment:
       - NODE_ENV=production
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}

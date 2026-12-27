@@ -220,8 +220,8 @@ npm run dev
 ```
 
 > Run every command from the repository root. Relative paths (`backend/chat_data.db`,
-> `lancedb/`, `index_store/`, `shared_uploads/`) resolve against the current working
-> directory, so `cd backend && python server.py` would create a second database at
+> `lancedb/`, `index_store/`) resolve against the current working directory, so
+> `cd backend && python server.py` would create a second database at
 > `backend/backend/chat_data.db`.
 
 ---
@@ -275,6 +275,9 @@ with their code defaults.
 |----------|---------|---------|
 | `OLLAMA_HOST` | `http://localhost:11434` | `rag_system/main.py`, `backend/ollama_client.py` |
 | `RAG_API_URL` | `http://localhost:8001` | `backend/server.py` (builds `/chat` and `/index`) |
+| `LOCALGPT_BACKEND_HOST`, `LOCALGPT_RAG_HOST` | `127.0.0.1` | `backend/access_control.py` (address each server listens on), `docker-compose.yml` (address its port is published on) |
+| `LOCALGPT_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | `backend/access_control.py` (addresses the UI is opened at) |
+| `LOCALGPT_UPLOAD_DIR` | `shared_uploads` in the repository | `backend/access_control.py` (not used by `docker-compose.yml`, which mounts `./shared_uploads`) |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | `src/lib/api.ts` — inlined at `npm run build` |
 | `NEXT_PUBLIC_RAG_API_URL` | `http://localhost:8001` | `src/lib/api.ts` — inlined at `npm run build` |
 | `DB_PATH` | `backend/chat_data.db` | `backend/database.py` |
@@ -296,6 +299,40 @@ Changing them requires a rebuild (`npm run build`, or `docker compose build fron
 > from the loaded model, and appending vectors of a different width to an existing
 > LanceDB table raises an error telling you to rebuild. Re-create your indexes after
 > switching embedding models.
+
+#### Use LocalGPT from another machine
+
+LocalGPT has no login, so by default only the machine it runs on can use it. The
+backend and the RAG API listen on `127.0.0.1`, and Docker publishes its ports there.
+In a browser, only the UI opened at `http://localhost:3000` or `http://127.0.0.1:3000`
+can call them.
+
+On Linux, use Docker Engine 28.0 or later: before that, other machines on the same local
+network could [reach ports published on `127.0.0.1`](https://docs.docker.com/engine/network/port-publishing/).
+
+The simplest way in from another machine needs no settings. Forward the three ports
+over SSH, then open `http://localhost:3000` on the machine you are sitting at:
+
+```bash
+ssh -L 3000:localhost:3000 -L 8000:localhost:8000 -L 8001:localhost:8001 you@server
+```
+
+To open it to a network you trust, set these in `.env` (or `docker.env` for Docker),
+with your server's address in place of `192.168.1.20`:
+
+```bash
+LOCALGPT_BACKEND_HOST=0.0.0.0
+LOCALGPT_RAG_HOST=0.0.0.0
+LOCALGPT_ALLOWED_ORIGINS=http://192.168.1.20:3000
+NEXT_PUBLIC_API_URL=http://192.168.1.20:8000
+NEXT_PUBLIC_RAG_API_URL=http://192.168.1.20:8001
+# Docker only
+LOCALGPT_FRONTEND_HOST=0.0.0.0
+```
+
+Then rebuild the frontend and restart. Everyone who can reach those ports has full
+control of LocalGPT, including your chats and documents, so put a VPN, or a reverse
+proxy that asks for a password, in front of them.
 
 #### 4. Initialize the System
 
@@ -791,7 +828,7 @@ still apply. An unsupported `retrieval_mode` is rejected with HTTP 400.
 
 ```json
 {
-  "file_paths": ["/abs/path/doc1.pdf", "/abs/path/doc2.pdf"],
+  "file_paths": ["/path/to/localGPT/shared_uploads/doc1.pdf", "/path/to/localGPT/shared_uploads/doc2.pdf"],
   "session_id": "uuid",
   "table_name": "text_pages_<index_id>",
   "chunk_size": 512,
@@ -809,7 +846,9 @@ still apply. An unsupported `retrieval_mode` is rejected with HTTP 400.
 ```
 
 `file_paths` is required; the values above are the defaults applied when a field
-is omitted. Response:
+is omitted. Every path must lead to a file in the upload folder (`shared_uploads/`),
+otherwise the whole request is refused with HTTP 400. To index files that are
+somewhere else, use `python -m rag_system.main index <path>`. Response:
 
 ```json
 {

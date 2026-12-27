@@ -20,6 +20,10 @@ COPY rag_system/ ./rag_system/
 # Create necessary directories
 RUN mkdir -p shared_uploads index_store lancedb logs
 
+# Listen on the container's own network, so that `docker run -p` and the other
+# containers can reach the server. The published address decides who else can.
+ENV LOCALGPT_BACKEND_HOST=0.0.0.0
+
 # Expose port
 EXPOSE 8000
 

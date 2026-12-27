@@ -30,7 +30,7 @@ build_and_test() {
     
     # Test running the container
     echo "🚀 Testing $service container..."
-    docker run -d --name "test-$service" -p "$port:$port" "rag-$service"
+    docker run -d --name "test-$service" -p "127.0.0.1:$port:$port" "rag-$service"
     if [ $? -ne 0 ]; then
         echo "❌ Failed to run $service"
         return 1
