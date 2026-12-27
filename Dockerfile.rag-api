@@ -21,6 +21,10 @@ COPY backend/ ./backend/
 # Create necessary directories
 RUN mkdir -p lancedb index_store shared_uploads logs
 
+# Listen on the container's own network, so that `docker run -p` and the other
+# containers can reach the server. The published address decides who else can.
+ENV LOCALGPT_RAG_HOST=0.0.0.0
+
 # Expose port
 EXPOSE 8001
 

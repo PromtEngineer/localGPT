@@ -250,9 +250,9 @@ python run_system.py
 # Terminal 3: npm run dev
 ```
 
-> Always run from the repository root. `backend/chat_data.db`, `lancedb/`,
-> `index_store/` and `shared_uploads/` are resolved relative to the working
-> directory, so `cd backend && python server.py` would create a second database at
+> Always run from the repository root. `backend/chat_data.db`, `lancedb/` and
+> `index_store/` are resolved relative to the working directory, so
+> `cd backend && python server.py` would create a second database at
 > `backend/backend/chat_data.db`.
 
 ### 4.3 Test Direct Development
@@ -564,9 +564,10 @@ rejected with a warning if it is not valid for the active `LLM_BACKEND`.
 
 ### 8.2 Security Configuration
 
-Neither server implements authentication, and both send
-`Access-Control-Allow-Origin: *`. Do not expose ports 8000/8001 outside a trusted
-network.
+Neither server implements authentication, so both listen on `127.0.0.1` and accept
+browser requests only from the UI at port 3000. "Use LocalGPT from another machine" in
+the [README](../README.md) lists the settings that change this. Do not expose ports
+8000/8001 outside a trusted network.
 
 ```bash
 # Set proper file permissions

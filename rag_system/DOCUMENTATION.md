@@ -310,7 +310,9 @@ either chunker.
 `python -m rag_system.api_server` or `python -m rag_system.main api --port 8001`. The
 profile it loads comes from `RAG_CONFIG_MODE` (default `default`).
 
-All responses are JSON with `Access-Control-Allow-Origin: *`. Errors are
+It listens on `127.0.0.1` unless `LOCALGPT_RAG_HOST` is set, and answers 403 to browser
+requests from any page that is not in `LOCALGPT_ALLOWED_ORIGINS` (default: the UI on port
+3000). All responses are JSON. Errors are
 `{"error": "<message>"}` with a 4xx/5xx status. `OPTIONS` on any path returns the CORS
 preflight headers (`GET, POST, OPTIONS`); any unmatched path returns
 `{"error": "Not Found"}` with 404.
@@ -388,7 +390,7 @@ Event types: `analyze`, `direct_answer`, `decomposition`, `retrieval_started`,
 
 | Field | Type | Default | Behaviour |
 | --- | --- | --- | --- |
-| `file_paths` | string[] | — | **Required** list of absolute paths; 400 otherwise. |
+| `file_paths` | string[] | — | **Required** list of files in the upload folder (`shared_uploads/`); 400 otherwise. |
 | `session_id` | string | – | Resolves the target table and sets `overview_path` to `index_store/overviews/<session_id>.jsonl`. |
 | `table_name` | string | – | Explicit LanceDB table. |
 | `embedding_model` | string | profile | Overrides `embedding_model_name` for this build. Also written into the index metadata when `session_id` is supplied, so later queries reuse the same embedder. |

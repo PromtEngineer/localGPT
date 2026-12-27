@@ -223,6 +223,9 @@ There is no `tests/` directory and no pytest suite. Use these checks:
 # Syntax check everything
 find rag_system backend -name '*.py' -exec python -m py_compile {} +
 
+# Who can call the servers and which files /index may read (no models needed)
+python backend/test_access_control.py
+
 # Config, agent construction, embedding model, LanceDB access, sample query
 python system_health_check.py
 

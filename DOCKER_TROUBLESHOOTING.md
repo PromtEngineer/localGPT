@@ -238,7 +238,7 @@ docker compose build --no-cache --pull rag-api
 
 #### Problem: "Port already in use"
 ```
-Error starting userland proxy: listen tcp4 0.0.0.0:3000: bind: address already in use
+Error starting userland proxy: listen tcp4 127.0.0.1:3000: bind: address already in use
 ```
 
 #### Solution: Find and Kill Conflicting Processes
@@ -466,7 +466,7 @@ By hand:
 ```bash
 # RAG API alone
 docker build -f Dockerfile.rag-api -t test-rag-api .
-docker run -d --name test-rag-api -p 8001:8001 \
+docker run -d --name test-rag-api -p 127.0.0.1:8001:8001 \
   -e OLLAMA_HOST=http://host.docker.internal:11434 \
   --add-host host.docker.internal:host-gateway test-rag-api
 sleep 60      # models load before /health answers
@@ -475,7 +475,7 @@ docker rm -f test-rag-api
 
 # Backend alone
 docker build -f Dockerfile.backend -t test-backend .
-docker run -d --name test-backend -p 8000:8000 test-backend
+docker run -d --name test-backend -p 127.0.0.1:8000:8000 test-backend
 sleep 15
 curl http://localhost:8000/health
 docker rm -f test-backend
@@ -600,7 +600,7 @@ python run_system.py
 #### 2. Minimal Docker (RAG API only)
 ```bash
 docker build -f Dockerfile.rag-api -t rag-api .
-docker run -p 8001:8001 \
+docker run -p 127.0.0.1:8001:8001 \
   -e OLLAMA_HOST=http://host.docker.internal:11434 \
   --add-host host.docker.internal:host-gateway rag-api
 

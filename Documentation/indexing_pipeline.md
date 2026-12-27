@@ -74,7 +74,7 @@ Both camelCase and snake_case are accepted; the RAG API normalises to snake_case
 
 | Field | Default | Effect |
 |-------|---------|--------|
-| `file_paths` | **required** | List of absolute paths. A missing or non-list value returns HTTP 400. |
+| `file_paths` | **required** | List of paths to files in the upload folder (`shared_uploads/`). A missing or non-list value, or a path that leads anywhere else, returns HTTP 400. |
 | `session_id` | – | Sets `overview_path` to `index_store/overviews/<session_id>.jsonl`. |
 | `table_name` | resolved from the session's index | Sets `storage.text_table_name` and `retrieval.dense.lancedb_table_name`. |
 | `enable_latechunk` | `false` | Writes a second `<table>_lc` table of late-chunked vectors. |

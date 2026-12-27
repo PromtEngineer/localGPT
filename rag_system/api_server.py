@@ -1,6 +1,5 @@
 import copy
 import json
-import http.server
 import socketserver
 from contextlib import contextmanager
 from urllib.parse import urlparse
@@ -15,6 +14,12 @@ backend_dir = os.path.join(os.path.dirname(__file__), '..', 'backend')
 if backend_dir not in sys.path:
     sys.path.append(backend_dir)
 
+from backend.access_control import (
+    GuardedRequestHandler,
+    UploadRejected,
+    listen_host,
+    validate_index_file_paths,
+)
 from backend.database import ChatDatabase
 from rag_system.factory import get_agent, get_indexing_pipeline
 from rag_system.main import LLM_BACKEND, PIPELINE_CONFIGS, WATSONX_CONFIG
@@ -269,14 +274,14 @@ def _build_index_config_override(base_config, *, table_name, options):
     return config_override
 
 
-class AdvancedRagApiHandler(http.server.BaseHTTPRequestHandler):
+class AdvancedRagApiHandler(GuardedRequestHandler):
     def log_message(self, format, *args):
         logger.info("%s - %s", self.address_string(), format % args)
 
     def do_OPTIONS(self):
         """Handle CORS preflight requests for frontend integration."""
         self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_cors_origin()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
@@ -356,7 +361,7 @@ class AdvancedRagApiHandler(http.server.BaseHTTPRequestHandler):
             # Keep connection alive for SSE; no manual chunked encoding (Python http.server
             # does not add chunk sizes automatically, so declaring it breaks clients).
             self.send_header('Connection', 'keep-alive')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_cors_origin()
             self.end_headers()
 
             def emit(event_type: str, payload):
@@ -434,6 +439,12 @@ class AdvancedRagApiHandler(http.server.BaseHTTPRequestHandler):
             file_paths = data.get('file_paths')
             if not file_paths or not isinstance(file_paths, list):
                 self.send_json_response({"error": "A 'file_paths' list is required."}, status_code=400)
+                return
+            try:
+                file_paths = validate_index_file_paths(file_paths)
+            except UploadRejected as e:
+                logger.warning("Refused to index %r: %s", file_paths, e)
+                self.send_json_response({"error": str(e)}, status_code=400)
                 return
 
             retrieval_mode, error = _resolve_retrieval_mode(data)
@@ -561,7 +572,7 @@ class AdvancedRagApiHandler(http.server.BaseHTTPRequestHandler):
         """Utility to send a JSON response with CORS headers."""
         self.send_response(status_code)
         self.send_header('Content-Type', 'application/json')
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_cors_origin()
         self.end_headers()
         response = json.dumps(data, indent=2)
         self.wfile.write(response.encode('utf-8'))
@@ -573,8 +584,9 @@ def start_server(port=8001):
     class ReusableTCPServer(socketserver.TCPServer):
         allow_reuse_address = True
 
-    with ReusableTCPServer(("", port), AdvancedRagApiHandler) as httpd:
-        print(f"🚀 Starting Advanced RAG API server on port {port}")
+    host = listen_host("LOCALGPT_RAG_HOST")
+    with ReusableTCPServer((host, port), AdvancedRagApiHandler) as httpd:
+        print(f"🚀 Starting Advanced RAG API server on {host}:{port}")
         print(f"🩺 Health endpoint: http://localhost:{port}/health")
         print(f"💬 Chat endpoint: http://localhost:{port}/chat")
         print(f"✨ Indexing endpoint: http://localhost:{port}/index")

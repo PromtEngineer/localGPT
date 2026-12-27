@@ -9,7 +9,7 @@ Two HTTP services, both reachable from the browser:
 | Backend gateway | `http://localhost:8000` | `backend/server.py` |
 | RAG API | `http://localhost:8001` | `rag_system/api_server.py` |
 
-Both send `Access-Control-Allow-Origin: *` on every response (including 404s, which return JSON bodies) and answer `OPTIONS` preflights. Neither sends `Access-Control-Allow-Credentials`, and neither implements authentication.
+Both answer `OPTIONS` preflights and send `Access-Control-Allow-Origin` (including on 404s, which return JSON bodies) to the origins in `LOCALGPT_ALLOWED_ORIGINS`, by default `http://localhost:3000` and `http://127.0.0.1:3000`. A request with any other `Origin` gets `403 { "error": "This origin is not allowed." }`; a request without one, such as from curl, is accepted. Neither sends `Access-Control-Allow-Credentials`, and neither implements authentication, so both listen on `127.0.0.1` unless `LOCALGPT_BACKEND_HOST` / `LOCALGPT_RAG_HOST` say otherwise.
 
 **Wire format** is snake_case. Both services additionally accept camelCase and normalise it to the same canonical key at parse time, so `rerankerTopK` and `reranker_top_k` are interchangeable. When both spellings are present, the explicit snake_case value wins. The gateway uses an explicit alias table that covers every option it accepts (plus a few legacy names such as `latechunk` and `decompose`); the RAG API converts any camelCase key generically.
 
@@ -275,7 +275,7 @@ With `LLM_BACKEND=ollama` the generation list comes from `GET {OLLAMA_HOST}/api/
 
 ```jsonc
 {
-  "file_paths": ["/abs/path/a.pdf", "/abs/path/b.docx"],  // required
+  "file_paths": ["/path/to/localGPT/shared_uploads/a.pdf"],  // required – files in the upload folder
   "session_id": "string",              // optional – overview file + metadata target
   "table_name": "string",              // optional – otherwise resolved from session_id
 
@@ -298,6 +298,7 @@ With `LLM_BACKEND=ollama` the generation list comes from `GET {OLLAMA_HOST}/api/
 * `embedding_model` is applied to this build **and** recorded in the index metadata when the `session_id` names an actual index (checked by existence); session-scoped builds — whose id is a chat-session UUID with no indexes row — skip the recording. This is what makes queries against that index use the same embedder.
 * `enable_latechunk` defaults to `false` here, so an HTTP build without the flag writes no `<table>_lc` table even though the `default` profile enables late chunking.
 * `enable_docling_chunk` defaults to `true`; sending `false` selects the legacy fixed-size chunker instead of Docling's structure-aware chunker.
+* `file_paths` are resolved first (symlinks and `..` included) and must lead to files in the upload folder, `shared_uploads/` unless `LOCALGPT_UPLOAD_DIR` is set. One path that does not refuses the whole request.
 * Unknown fields are ignored silently.
 
 ### 2.6 Index response
@@ -324,7 +325,7 @@ With `LLM_BACKEND=ollama` the generation list comes from `GET {OLLAMA_HOST}/api/
 
 `indexing_config.embedding_model` reports the model actually used for the build, not the raw request value. There is no `indexed_files` field.
 
-Errors: `400 { "error": "A 'file_paths' list is required." }`, `400 { "error": "Invalid JSON" }`, `400` for an unsupported `retrieval_mode`, and `500 { "error": "Failed to start indexing: …" }`.
+Errors: `400 { "error": "A 'file_paths' list is required." }`, `400` for a path that is not a file in the upload folder, `400 { "error": "Invalid JSON" }`, `400` for an unsupported `retrieval_mode`, and `500 { "error": "Failed to start indexing: …" }`.
 
 ---
 

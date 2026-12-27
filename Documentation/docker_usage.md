@@ -470,10 +470,11 @@ docker compose --env-file docker.env up --build -d
 docker compose ps
 ```
 
-There is no authentication and CORS is wide open on both APIs. Put a reverse proxy
-in front and publish only what you need. Note the browser streams directly from
-port 8001, so that port must be reachable by clients (or proxied) unless you turn
-off "Stream phases" in the chat UI.
+There is no authentication, so every port is published on `127.0.0.1`. "Use LocalGPT
+from another machine" in the [README](../README.md) lists the settings that open them to
+a network; put a reverse proxy in front and publish only what you need. Note the browser
+streams directly from port 8001, so that port must be reachable by clients (or proxied)
+unless you turn off "Stream phases" in the chat UI.
 
 ### 8.2 Scaling
 
